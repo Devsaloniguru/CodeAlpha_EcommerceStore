@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeAlpha Store — Modern E-commerce</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <span class="hero-eyebrow">CodeAlpha Full Stack • Task 1</span>
+        <h1>Thoughtful essentials for work, travel &amp; everyday living.</h1>
+        <p>Browse curated electronics, fashion, home goods, and accessories. Add items to your cart, inspect full product specs, and complete orders seamlessly.</p>
+        <a href="#catalog" class="btn btn-accent">Explore Collection ↓</a>
+      </div>
+      <div class="hero-stats">
+        <div class="stat-card"><strong>12+</strong><span>Curated Products</span></div>
+        <div class="stat-card"><strong>Free</strong><span>Shipping over ₹2,500</span></div>
+        <div class="stat-card"><strong>SQLite</strong><span>Persistent Backend DB</span></div>
+        <div class="stat-card"><strong>Secure</strong><span>Salted Auth &amp; Checkout</span></div>
+      </div>
+    </section>
+
+    <section id="catalog">
+      <div class="toolbar">
+        <div class="chip-row" id="category-chips"></div>
+        <div class="search-sort">
+          <input type="search" id="search-input" placeholder="Search products..." aria-label="Search products" />
+          <select id="sort-select" aria-label="Sort products">
+            <option value="">Featured</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+            <option value="rating">Top Rated</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="product-grid" id="product-grid">
+        <p style="color:var(--muted);">Loading products...</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">CodeAlpha Store — Full Stack Development Internship (Task 1) • HTML, CSS, JS, Express.js &amp; SQLite</div>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    StoreAPI.renderNavbar('shop');
+
+    let activeCategory = 'All';
+    let searchTimer = null;
+
+    const chipsEl = document.getElementById('category-chips');
+    const gridEl = document.getElementById('product-grid');
+    const searchEl = document.getElementById('search-input');
+    const sortEl = document.getElementById('sort-select');
+
+    async function loadProducts() {
+      const params = new URLSearchParams();
+      if (activeCategory && activeCategory !== 'All') params.set('category', activeCategory);
+      if (searchEl.value.trim()) params.set('q', searchEl.value.trim());
+      if (sortEl.value) params.set('sort', sortEl.value);
+
+      try {
+        const { products, categories } = await StoreAPI.request(`/api/products?${params.toString()}`);
+        renderChips(['All', ...categories]);
+        renderGrid(products);
+      } catch (err) {
+        gridEl.innerHTML = `<div class="empty-state"><h3>Could not load products</h3><p>${StoreAPI.escapeHtml(err.message)}</p></div>`;
+      }
+    }
+
+    function renderChips(categories) {
+      chipsEl.innerHTML = categories
+        .map(
+          (cat) => `
+          <button class="chip ${cat === activeCategory ? 'active' : ''}" data-cat="${StoreAPI.escapeHtml(cat)}">
+            ${StoreAPI.escapeHtml(cat)}
+          </button>`
+        )
+        .join('');
+      chipsEl.querySelectorAll('.chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCategory = btn.dataset.cat;
+          loadProducts();
+        });
+      });
+    }
+
+    function renderGrid(products) {
+      if (!products.length) {
+        gridEl.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><h3>No matching products</h3><p>Try clearing your search or choosing another category.</p></div>`;
+        return;
+      }
+      gridEl.innerHTML = products
+        .map(
+          (p) => `
+          <article class="card">
+            <a href="/product.html?id=${p.id}" class="card-media">
+              <img src="${StoreAPI.escapeHtml(p.image_url)}" alt="${StoreAPI.escapeHtml(p.name)}" />
+              ${p.badge ? `<span class="badge">${StoreAPI.escapeHtml(p.badge)}</span>` : ''}
+            </a>
+            <div class="card-body">
+              <div class="card-meta">
+                <span>${StoreAPI.escapeHtml(p.category)}</span>
+                <span class="rating">★ ${p.rating}</span>
+              </div>
+              <a href="/product.html?id=${p.id}" class="card-title">${StoreAPI.escapeHtml(p.name)}</a>
+              <div class="price-row">
+                <span class="price">${StoreAPI.formatINR(p.price)}</span>
+                ${p.original_price ? `<span class="price-old">${StoreAPI.formatINR(p.original_price)}</span>` : ''}
+              </div>
+              <div class="card-actions">
+                <a href="/product.html?id=${p.id}" class="btn btn-outline btn-sm" style="flex:1;">Details</a>
+                <button class="btn btn-primary btn-sm" style="flex:1;" data-add="${p.id}" ${p.stock <= 0 ? 'disabled' : ''}>
+                  ${p.stock > 0 ? 'Add to Cart' : 'Out of Stock'}
+                </button>
+              </div>
+            </div>
+          </article>`
+        )
+        .join('');
+
+      gridEl.querySelectorAll('[data-add]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          if (!StoreAPI.getToken()) {
+            StoreAPI.toast('Please login to add items to your cart.', 'error');
+            setTimeout(() => (window.location.href = '/auth.html?next=' + encodeURIComponent(location.pathname)), 700);
+            return;
+          }
+          try {
+            await StoreAPI.request('/api/cart', {
+              method: 'POST',
+              body: JSON.stringify({ product_id: Number(btn.dataset.add), quantity: 1 }),
+            });
+            await StoreAPI.updateCartBadge();
+            StoreAPI.toast('Added to cart!', 'success');
+          } catch (err) {
+            StoreAPI.toast(err.message, 'error');
+          }
+        });
+      });
+    }
+
+    searchEl.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadProducts, 220);
+    });
+    sortEl.addEventListener('change', loadProducts);
+
+    loadProducts();
+  </script>
+</body>
+</html>

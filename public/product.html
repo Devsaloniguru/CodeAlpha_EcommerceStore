@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Product Details — CodeAlpha Store</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container">
+    <div class="breadcrumb">
+      <a href="/index.html">Shop</a> / <span id="crumb-name">Loading...</span>
+    </div>
+
+    <div id="detail-root">
+      <p style="color:var(--muted);">Loading product details...</p>
+    </div>
+
+    <section class="panel" style="margin-bottom:36px;">
+      <h2 style="margin-bottom:14px;">Customer Reviews</h2>
+      <div id="reviews-list"></div>
+
+      <form id="review-form" class="form-grid" style="margin-top:20px; padding-top:18px; border-top:1px solid var(--border); max-width:560px;">
+        <h3>Write a Review</h3>
+        <label>
+          Rating
+          <select id="review-rating" required>
+            <option value="5">★★★★★ (5 - Excellent)</option>
+            <option value="4">★★★★ (4 - Good)</option>
+            <option value="3">★★★ (3 - Average)</option>
+            <option value="2">★★ (2 - Fair)</option>
+            <option value="1">★ (1 - Poor)</option>
+          </select>
+        </label>
+        <label>
+          Comment
+          <textarea id="review-comment" rows="3" placeholder="Share your experience with this product..." required></textarea>
+        </label>
+        <div>
+          <button type="submit" class="btn btn-primary">Submit Review</button>
+        </div>
+      </form>
+    </section>
+
+    <section style="margin-bottom:48px;">
+      <h2 style="margin-bottom:16px;">You may also like</h2>
+      <div class="product-grid" id="related-grid"></div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">CodeAlpha Store — Full Stack Development Internship (Task 1)</div>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    StoreAPI.renderNavbar('shop');
+    const productId = Number(new URLSearchParams(location.search).get('id'));
+    let qty = 1;
+    let currentProduct = null;
+
+    async function loadDetail() {
+      if (!productId) {
+        document.getElementById('detail-root').innerHTML = `<div class="empty-state"><h3>Product not found</h3><a href="/index.html" class="btn btn-primary">Back to Shop</a></div>`;
+        return;
+      }
+      try {
+        const { product, reviews, related } = await StoreAPI.request(`/api/products/${productId}`);
+        currentProduct = product;
+        document.title = `${product.name} — CodeAlpha Store`;
+        document.getElementById('crumb-name').textContent = product.name;
+
+        const specRows = Object.entries(product.specs || {})
+          .map(([k, v]) => `<tr><td>${StoreAPI.escapeHtml(k)}</td><td>${StoreAPI.escapeHtml(v)}</td></tr>`)
+          .join('');
+
+        document.getElementById('detail-root').innerHTML = `
+          <div class="detail-grid">
+            <div class="detail-media">
+              <img src="${StoreAPI.escapeHtml(product.image_url)}" alt="${StoreAPI.escapeHtml(product.name)}" />
+            </div>
+            <div class="detail-info">
+              <div class="card-meta">
+                <span>${StoreAPI.escapeHtml(product.category)}</span>
+                <span class="rating">★ ${product.rating} (${reviews.length} reviews)</span>
+              </div>
+              <h1>${StoreAPI.escapeHtml(product.name)}</h1>
+              <div>
+                <span class="detail-price">${StoreAPI.formatINR(product.price)}</span>
+                ${product.original_price ? `<span class="price-old">${StoreAPI.formatINR(product.original_price)}</span>` : ''}
+              </div>
+              <div class="stock-pill ${product.stock < 10 ? 'low' : ''}">
+                ${product.stock > 0 ? `${product.stock} in stock` : 'Out of stock'}
+              </div>
+              <p style="color:var(--muted);">${StoreAPI.escapeHtml(product.description)}</p>
+              <table class="specs-table">${specRows}</table>
+              <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+                <div class="qty-control">
+                  <button type="button" id="qty-minus">−</button>
+                  <span id="qty-val">1</span>
+                  <button type="button" id="qty-plus">+</button>
+                </div>
+                <button class="btn btn-accent" id="add-to-cart-btn" style="flex:1; min-width:180px;" ${product.stock <= 0 ? 'disabled' : ''}>
+                  Add to Cart
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('qty-minus').addEventListener('click', () => {
+          if (qty > 1) { qty--; document.getElementById('qty-val').textContent = qty; }
+        });
+        document.getElementById('qty-plus').addEventListener('click', () => {
+          if (qty < currentProduct.stock) { qty++; document.getElementById('qty-val').textContent = qty; }
+        });
+        document.getElementById('add-to-cart-btn').addEventListener('click', async () => {
+          if (!StoreAPI.getToken()) {
+            StoreAPI.toast('Please login first to add items.', 'error');
+            setTimeout(() => (location.href = '/auth.html?next=' + encodeURIComponent(location.pathname + location.search)), 700);
+            return;
+          }
+          try {
+            await StoreAPI.request('/api/cart', {
+              method: 'POST',
+              body: JSON.stringify({ product_id: product.id, quantity: qty }),
+            });
+            await StoreAPI.updateCartBadge();
+            StoreAPI.toast(`Added ${qty} × ${product.name} to cart!`, 'success');
+          } catch (err) {
+            StoreAPI.toast(err.message, 'error');
+          }
+        });
+
+        renderReviews(reviews);
+        renderRelated(related);
+      } catch (err) {
+        document.getElementById('detail-root').innerHTML = `<div class="empty-state"><h3>${StoreAPI.escapeHtml(err.message)}</h3></div>`;
+      }
+    }
+
+    function renderReviews(reviews) {
+      const el = document.getElementById('reviews-list');
+      if (!reviews.length) {
+        el.innerHTML = `<p style="color:var(--muted);">No reviews yet. Be the first to review this product!</p>`;
+        return;
+      }
+      el.innerHTML = reviews
+        .map(
+          (r) => `
+          <div class="review-card">
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+              <strong>${StoreAPI.escapeHtml(r.user_name)}</strong>
+              <span class="rating">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
+            </div>
+            <p style="color:var(--muted);">${StoreAPI.escapeHtml(r.comment)}</p>
+          </div>`
+        )
+        .join('');
+    }
+
+    function renderRelated(items) {
+      document.getElementById('related-grid').innerHTML = items
+        .map(
+          (p) => `
+          <article class="card">
+            <a href="/product.html?id=${p.id}" class="card-media">
+              <img src="${StoreAPI.escapeHtml(p.image_url)}" alt="${StoreAPI.escapeHtml(p.name)}" />
+            </a>
+            <div class="card-body">
+              <a href="/product.html?id=${p.id}" class="card-title">${StoreAPI.escapeHtml(p.name)}</a>
+              <div class="price-row"><span class="price">${StoreAPI.formatINR(p.price)}</span></div>
+            </div>
+          </article>`
+        )
+        .join('');
+    }
+
+    document.getElementById('review-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!StoreAPI.getToken()) {
+        StoreAPI.toast('Please login to submit a review.', 'error');
+        return;
+      }
+      try {
+        await StoreAPI.request(`/api/products/${productId}/reviews`, {
+          method: 'POST',
+          body: JSON.stringify({
+            rating: Number(document.getElementById('review-rating').value),
+            comment: document.getElementById('review-comment').value.trim(),
+          }),
+        });
+        document.getElementById('review-comment').value = '';
+        StoreAPI.toast('Thank you for your review!', 'success');
+        loadDetail();
+      } catch (err) {
+        StoreAPI.toast(err.message, 'error');
+      }
+    });
+
+    loadDetail();
+  </script>
+</body>
+</html>

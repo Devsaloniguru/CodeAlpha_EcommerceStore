@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login / Register — CodeAlpha Store</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container auth-wrap">
+    <div class="panel">
+      <div class="tabs">
+        <button class="tab-btn active" id="tab-login" type="button">Login</button>
+        <button class="tab-btn" id="tab-register" type="button">Register</button>
+      </div>
+
+      <form id="login-form" class="form-grid">
+        <label>Email <input type="email" name="email" required placeholder="you@example.com" /></label>
+        <label>Password <input type="password" name="password" required placeholder="Enter password" /></label>
+        <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+      </form>
+
+      <form id="register-form" class="form-grid" style="display:none;">
+        <label>Full Name <input type="text" name="name" required placeholder="Aarav Sharma" /></label>
+        <label>Email <input type="email" name="email" required placeholder="you@example.com" /></label>
+        <label>Password <input type="password" name="password" required minlength="6" placeholder="Min. 6 characters" /></label>
+        <label>Default Address (Optional) <input type="text" name="address" placeholder="Street, City" /></label>
+        <button type="submit" class="btn btn-accent btn-block">Create Account</button>
+      </form>
+
+      <div class="demo-box">
+        <strong>Demo Account:</strong><br />
+        Email: <code>demo@codealpha.tech</code> &nbsp;|&nbsp; Password: <code>Demo@1234</code>
+        <div style="margin-top:8px;">
+          <button type="button" class="btn btn-outline btn-sm" id="fill-demo">Auto-fill Demo Login</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">CodeAlpha Store — Full Stack Development Internship (Task 1)</div>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    StoreAPI.renderNavbar('');
+    const nextUrl = new URLSearchParams(location.search).get('next') || '/index.html';
+
+    const tabLogin = document.getElementById('tab-login');
+    const tabRegister = document.getElementById('tab-register');
+    const loginForm = document.getElementById('login-form');
+    const registerForm = document.getElementById('register-form');
+
+    tabLogin.addEventListener('click', () => {
+      tabLogin.classList.add('active');
+      tabRegister.classList.remove('active');
+      loginForm.style.display = 'grid';
+      registerForm.style.display = 'none';
+    });
+
+    tabRegister.addEventListener('click', () => {
+      tabRegister.classList.add('active');
+      tabLogin.classList.remove('active');
+      registerForm.style.display = 'grid';
+      loginForm.style.display = 'none';
+    });
+
+    document.getElementById('fill-demo').addEventListener('click', () => {
+      tabLogin.click();
+      loginForm.email.value = 'demo@codealpha.tech';
+      loginForm.password.value = 'Demo@1234';
+    });
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const { user, token } = await StoreAPI.request('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify(Object.fromEntries(new FormData(loginForm).entries())),
+        });
+        StoreAPI.setSession(user, token);
+        StoreAPI.toast(`Welcome back, ${user.name}!`, 'success');
+        setTimeout(() => (location.href = nextUrl), 450);
+      } catch (err) {
+        StoreAPI.toast(err.message, 'error');
+      }
+    });
+
+    registerForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const { user, token } = await StoreAPI.request('/api/auth/register', {
+          method: 'POST',
+          body: JSON.stringify(Object.fromEntries(new FormData(registerForm).entries())),
+        });
+        StoreAPI.setSession(user, token);
+        StoreAPI.toast(`Account created! Welcome, ${user.name}!`, 'success');
+        setTimeout(() => (location.href = nextUrl), 450);
+      } catch (err) {
+        StoreAPI.toast(err.message, 'error');
+      }
+    });
+  </script>
+</body>
+</html>

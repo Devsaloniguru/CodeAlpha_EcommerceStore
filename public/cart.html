@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shopping Cart &amp; Checkout — CodeAlpha Store</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container">
+    <div class="page-header">
+      <h1>Shopping Cart &amp; Checkout</h1>
+      <p>Review your items and complete your order securely.</p>
+    </div>
+
+    <div id="cart-root"></div>
+  </main>
+
+  <footer>
+    <div class="container">CodeAlpha Store — Full Stack Development Internship (Task 1)</div>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    StoreAPI.renderNavbar('cart');
+    const root = document.getElementById('cart-root');
+
+    async function loadCart() {
+      if (!StoreAPI.getToken()) {
+        root.innerHTML = `
+          <div class="panel empty-state">
+            <h3>Please login to view your cart</h3>
+            <p style="margin-bottom:18px;">Sign in or create an account to save items and place orders.</p>
+            <a href="/auth.html?next=/cart.html" class="btn btn-primary">Login / Register</a>
+          </div>`;
+        return;
+      }
+
+      try {
+        const cart = await StoreAPI.request('/api/cart');
+        StoreAPI.updateCartBadge();
+
+        if (!cart.items.length) {
+          root.innerHTML = `
+            <div class="panel empty-state">
+              <h3>Your cart is empty</h3>
+              <p style="margin-bottom:18px;">Looks like you haven't added anything yet.</p>
+              <a href="/index.html" class="btn btn-accent">Start Shopping</a>
+            </div>`;
+          return;
+        }
+
+        const user = StoreAPI.getUser() || {};
+        root.innerHTML = `
+          <div class="cart-layout">
+            <div class="panel">
+              <h2 style="margin-bottom:8px;">Cart Items (${cart.count})</h2>
+              ${cart.items
+                .map(
+                  (item) => `
+                  <div class="cart-item">
+                    <img src="${StoreAPI.escapeHtml(item.image_url)}" alt="${StoreAPI.escapeHtml(item.name)}" class="cart-thumb" />
+                    <div>
+                      <a href="/product.html?id=${item.product_id}" style="font-weight:700;">${StoreAPI.escapeHtml(item.name)}</a>
+                      <div style="color:var(--muted); font-size:0.86rem;">${StoreAPI.formatINR(item.price)} each</div>
+                      <div style="margin-top:8px; display:flex; align-items:center; gap:10px;">
+                        <div class="qty-control">
+                          <button type="button" data-qty="${item.id}" data-next="${item.quantity - 1}">−</button>
+                          <span>${item.quantity}</span>
+                          <button type="button" data-qty="${item.id}" data-next="${item.quantity + 1}">+</button>
+                        </div>
+                        <button class="btn btn-ghost btn-sm" data-remove="${item.id}">Remove</button>
+                      </div>
+                    </div>
+                    <div style="font-weight:800;">${StoreAPI.formatINR(item.price * item.quantity)}</div>
+                  </div>`
+                )
+                .join('')}
+            </div>
+
+            <div class="panel">
+              <h2 style="margin-bottom:10px;">Order Summary</h2>
+              <div class="summary-row"><span>Subtotal</span><span>${StoreAPI.formatINR(cart.subtotal)}</span></div>
+              <div class="summary-row"><span>Shipping</span><span>${cart.shipping === 0 ? '<strong style="color:var(--success)">FREE</strong>' : StoreAPI.formatINR(cart.shipping)}</span></div>
+              <div class="summary-row summary-total"><span>Total</span><span>${StoreAPI.formatINR(cart.total)}</span></div>
+
+              <form id="checkout-form" class="form-grid" style="margin-top:20px;">
+                <h3>Shipping Details</h3>
+                <label>Full Name <input name="shipping_name" required value="${StoreAPI.escapeHtml(user.name || '')}" /></label>
+                <label>Street Address <input name="shipping_address" required value="${StoreAPI.escapeHtml(user.address || '')}" placeholder="House No., Street, Area" /></label>
+                <div class="form-row-2">
+                  <label>City <input name="shipping_city" required placeholder="Bengaluru" /></label>
+                  <label>Postal Code <input name="shipping_postal" required placeholder="560001" /></label>
+                </div>
+                <label>
+                  Payment Method (Simulated)
+                  <select name="payment_method" required>
+                    <option value="Cash on Delivery">Cash on Delivery</option>
+                    <option value="UPI (Demo)">UPI (Demo)</option>
+                    <option value="Credit / Debit Card (Demo)">Credit / Debit Card (Demo)</option>
+                  </select>
+                </label>
+                <button type="submit" class="btn btn-accent btn-block">Place Order • ${StoreAPI.formatINR(cart.total)}</button>
+              </form>
+            </div>
+          </div>
+        `;
+
+        root.querySelectorAll('[data-qty]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            try {
+              await StoreAPI.request(`/api/cart/${btn.dataset.qty}`, {
+                method: 'PUT',
+                body: JSON.stringify({ quantity: Number(btn.dataset.next) }),
+              });
+              loadCart();
+            } catch (err) {
+              StoreAPI.toast(err.message, 'error');
+            }
+          });
+        });
+
+        root.querySelectorAll('[data-remove]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            try {
+              await StoreAPI.request(`/api/cart/${btn.dataset.remove}`, { method: 'DELETE' });
+              StoreAPI.toast('Item removed from cart.');
+              loadCart();
+            } catch (err) {
+              StoreAPI.toast(err.message, 'error');
+            }
+          });
+        });
+
+        document.getElementById('checkout-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          try {
+            const { order } = await StoreAPI.request('/api/orders', {
+              method: 'POST',
+              body: JSON.stringify(Object.fromEntries(fd.entries())),
+            });
+            StoreAPI.updateCartBadge();
+            root.innerHTML = `
+              <div class="panel empty-state">
+                <div style="font-size:2.4rem; margin-bottom:10px;">✅</div>
+                <h2>Order Confirmed!</h2>
+                <p style="margin:8px 0 18px;">
+                  Order <strong>${StoreAPI.escapeHtml(order.order_number)}</strong> totaling <strong>${StoreAPI.formatINR(order.total_amount)}</strong> has been placed successfully.
+                </p>
+                <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+                  <a href="/orders.html" class="btn btn-primary">View My Orders</a>
+                  <a href="/index.html" class="btn btn-outline">Continue Shopping</a>
+                </div>
+              </div>`;
+          } catch (err) {
+            StoreAPI.toast(err.message, 'error');
+          }
+        });
+      } catch (err) {
+        root.innerHTML = `<div class="panel empty-state"><h3>${StoreAPI.escapeHtml(err.message)}</h3></div>`;
+      }
+    }
+
+    loadCart();
+  </script>
+</body>
+</html>

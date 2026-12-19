@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 480" width="600" height="480">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#e2e8f0"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="48%">
+      <stop offset="0%" stop-color="#334155" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#334155" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="480" fill="url(#bg)"/>
+  <circle cx="300" cy="210" r="190" fill="url(#glow)"/>
+  <circle cx="300" cy="210" r="132" fill="#ffffff" fill-opacity="0.55" stroke="#334155" stroke-opacity="0.18" stroke-width="2"/>
+  <g transform="translate(300,210)">
+    <path d="M-92 -18 L92 -18 L86 2 C82 36, 36 42, 18 14 L8 -4 L-8 -4 L-18 14 C-36 42, -82 36, -86 2 Z" fill="#0f172a"/><path d="M-76 -10 L-20 -10 L-24 12 C-34 26, -68 24, -74 6 Z" fill="#38bdf8" fill-opacity="0.72"/><path d="M20 -10 L76 -10 L74 6 C68 24, 34 26, 24 12 Z" fill="#38bdf8" fill-opacity="0.72"/>
+  </g>
+  <rect x="44" y="400" width="512" height="46" rx="23" fill="#ffffff" fill-opacity="0.72"/>
+  <text x="300" y="429" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="600" fill="#1e293b" letter-spacing="0.4">Horizon Polarized Sunglasses</text>
+  <text x="44" y="48" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#334155" letter-spacing="2">ACCESSORIES</text>
+</svg>

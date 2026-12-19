@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Orders — CodeAlpha Store</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container" style="margin-bottom:48px;">
+    <div class="page-header">
+      <h1>Order History</h1>
+      <p>Track all your past and confirmed purchases.</p>
+    </div>
+    <div id="orders-root"></div>
+  </main>
+
+  <footer>
+    <div class="container">CodeAlpha Store — Full Stack Development Internship (Task 1)</div>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    StoreAPI.renderNavbar('orders');
+    const root = document.getElementById('orders-root');
+
+    async function loadOrders() {
+      if (!StoreAPI.getToken()) {
+        root.innerHTML = `
+          <div class="panel empty-state">
+            <h3>Login to view your orders</h3>
+            <p style="margin-bottom:18px;">Your order history is tied to your account.</p>
+            <a href="/auth.html?next=/orders.html" class="btn btn-primary">Login / Register</a>
+          </div>`;
+        return;
+      }
+      try {
+        const { orders } = await StoreAPI.request('/api/orders');
+        if (!orders.length) {
+          root.innerHTML = `
+            <div class="panel empty-state">
+              <h3>No orders yet</h3>
+              <p style="margin-bottom:18px;">Once you place an order, it will show up here.</p>
+              <a href="/index.html" class="btn btn-accent">Browse Products</a>
+            </div>`;
+          return;
+        }
+        root.innerHTML = orders
+          .map(
+            (o) => `
+            <div class="panel order-card">
+              <div class="order-head">
+                <div>
+                  <strong>${StoreAPI.escapeHtml(o.order_number)}</strong>
+                  <div style="font-size:0.84rem; color:var(--muted);">
+                    Placed on ${StoreAPI.escapeHtml(o.created_at)} • ${StoreAPI.escapeHtml(o.payment_method)}
+                  </div>
+                </div>
+                <div style="display:flex; align-items:center; gap:12px;">
+                  <span class="status-pill">${StoreAPI.escapeHtml(o.status)}</span>
+                  <strong>${StoreAPI.formatINR(o.total_amount)}</strong>
+                </div>
+              </div>
+              <div style="display:grid; gap:6px; margin-bottom:10px;">
+                ${o.items
+                  .map(
+                    (it) => `<div style="display:flex; justify-content:space-between; font-size:0.92rem;">
+                      <span>${StoreAPI.escapeHtml(it.product_name)} × ${it.quantity}</span>
+                      <span>${StoreAPI.formatINR(it.unit_price * it.quantity)}</span>
+                    </div>`
+                  )
+                  .join('')}
+              </div>
+              <div style="font-size:0.84rem; color:var(--muted);">
+                Ship to: ${StoreAPI.escapeHtml(o.shipping_name)}, ${StoreAPI.escapeHtml(o.shipping_address)}, ${StoreAPI.escapeHtml(o.shipping_city)} - ${StoreAPI.escapeHtml(o.shipping_postal)}
+              </div>
+            </div>`
+          )
+          .join('');
+      } catch (err) {
+        root.innerHTML = `<div class="panel empty-state"><h3>${StoreAPI.escapeHtml(err.message)}</h3></div>`;
+      }
+    }
+
+    loadOrders();
+  </script>
+</body>
+</html>
